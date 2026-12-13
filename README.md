@@ -45,4 +45,13 @@ Run `python plot_daily_budget.py` after the data-budget script to generate the d
 
 Run `python image_overlap.py` to calculate the usable rows per spectral band needed for the configured overlap and acquisition frequency. This is a requirement, not a verified camera capability.
 
+## Downlink simulation
+
+Run `python downlink_simulation.py` after `python data_budget.py`. The simulation uses the imaging budget and station contact windows, starting at the first day in `data/daily_contact_time.csv` and ending 30 days later. Results are written to `results/downlink/`: `summary.csv`, `storage_over_time.png`, and `maximum_storage_vs_rate.png`.
+
+The model uses Sodankylä at 0.5, 1, and 2 Mbps. It merges overlapping station windows into one continuous contact, takes 60 seconds of preparation at the start of each merged contact, and applies 80% efficiency to the nominal rate. Preparation may overlap imaging; transmission pauses during imaging and resumes afterward without another preparation period. Contacts clipped at the beginning of the simulation still require a full preparation period.
+
+Each imaging window adds one batch to storage at the end of the window, using its volume from the existing imaging budget. Storage starts empty, uses decimal MB, and drains oldest batches first; partial batches can be transmitted across contacts. Delivery latency runs from the end of imaging until the entire batch has been transmitted. The average and maximum include completed batches only, so unfinished batches are excluded; transmitted volume includes partial batches. This approximation ignores the gradual accumulation of data during imaging and measures latency from the end of the window rather than each acquisition. No additional processing or protocol overhead beyond the stated efficiency is modeled. Regenerate the imaging budget when camera settings or imaging opportunities change.
+
+
 The [time-step comparison](docs/time-step-comparison.md) compares the original 2-second track with interpolated 1-second positions.
