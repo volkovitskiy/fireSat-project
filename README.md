@@ -1,14 +1,48 @@
-﻿# fireSat-project
+# fireSat-project
 
-This project uses a simple blackbody model to study how fire area and temperature affect satellite measurements. The starting values are in [input parameters](input-parameters.md).
+This project uses a simple blackbody model to study how fire area and temperature affect satellite measurements. Edit the mission and study values in [config.py](config.py). The baseline and assumptions are described in [input parameters](docs/input-parameters.md).
 
-Install the dependencies with `python -m pip install -r requirements.txt`, then run `python sensitivity.py` to generate graphs and CSV files in `sensitivity_results/`. In VS Code, select the same Python environment with **Python: Select Interpreter**. It checks 701 fire areas from 0.001 to 10,000 m² and uses an estimated pixel area of 7,056 m² (84 m × 84 m at nadir).
+Install the dependencies with `python -m pip install -r requirements.txt`, then run `python sensitivity.py` to generate graphs and CSV files in `results/sensitivity/`. In VS Code, select the same Python environment with **Python: Select Interpreter**. It checks 701 fire areas from 0.001 to 10,000 m² and uses an estimated pixel area of 7,056 m² (84 m × 84 m at nadir).
+
+Run `python footprint.py` to calculate one observation footprint and its corners relative to the subsatellite point. It models a flat rectangle aligned with the direction of travel; it does not calculate geographic coordinates or account for Earth curvature.
 
 [radiance.py](radiance.py) calculates blackbody radiance, combines fire and background radiance, and converts radiance back to brightness temperature. Wavelengths are in metres, temperatures are in kelvin, and radiance is in W m⁻³ sr⁻¹. Use positive wavelengths, temperatures, and radiance; fire area should be between zero and the pixel area.
 
 Graph 5 shows the first sampled fire area with a brightness-temperature difference greater than each threshold. These thresholds are examples, not proven detection limits. Larger fires do not always pass: when a fire fills the pixel, the two temperatures become equal in this model.
 
-See the [radiometric summary](radiometric-summary.md) for example results and model limitations.
+See the [radiometric summary](docs/radiometric-summary.md) for example results and model limitations.
 
+## Run the imaging study
 
+First install the dependencies and keep `data/selected_orbit_ground_track.csv` in the `data/` folder. Edit `config.py` to change the camera settings. Then run these commands from the project folder:
 
+```text
+python imaging_opportunities.py
+python data_budget.py
+python plot_imaging_verification.py
+python plot_daily_budget.py
+```
+
+The first command finds when Finland is in the camera footprint. The second calculates the imaging data budget. The last two create the verification map and daily plots. Run `python image_overlap.py` separately to calculate the required detector rows.
+
+## Imaging opportunities
+
+Run `python imaging_opportunities.py` to check the ground track against the Finland boundary. The input file is `data/selected_orbit_ground_track.csv`; the output folder contains `payload_activity.csv` (one on/off value per timestamp) and `opportunities.csv` (consecutive active intervals). Start times are the first active samples; end times are the first inactive samples. A boundary flag marks an interval cut off by the available data.
+
+The orbit CSV uses UTC, geocentric latitude and east-positive longitude in degrees, and altitude above a spherical Earth. To compare it with the EPSG:3067 boundary, the script projects the radial ground direction onto the GRS80 ellipsoid; this is an approximation between the two Earth models. Camera dimensions use each sample's altitude and the optical settings in `config.py`. The rectangle is centred on the subsatellite point and aligned with the direction estimated from neighbouring samples.
+
+These results show geometric intersection with the simplified 2025 Finland boundary, not cloud-free images or a verified operational schedule. The source boundary excludes maritime areas, but is generalized and can include inland water. A footprint that intersects land can still contain sea or other non-land areas. Two-second sampling limits the timing precision, and a footprint can cross the boundary between samples. The model assumes nadir pointing and does not include camera warm-up, clouds, terrain, or Earth curvature across the footprint.
+
+Run `python plot_imaging_verification.py` to generate a map of an interrupted imaging opportunity with the ground track and selected footprints. The figure is saved as `results/imaging/imaging_verification.png`.
+
+## Imaging data budget
+
+After generating the imaging opportunities, run `python data_budget.py`. It writes `imaging_data_budget.csv` and `daily_data_budget.csv` in `results/imaging/`. Days begin at the first ground-track timestamp; a final partial day uses its actual duration for duty cycle. Intervals crossing a day boundary have their time and frames split between the days, while the opportunity count belongs to its start day.
+
+The estimate uses the full detector frame: width * height * bit depth / 8. It assumes one acquisition at the beginning of each active interval and then acquisitions at the configured frequency until the interval ends. Each acquisition retains the configured number of full frames. Thus the frame count is rounded up for a partial acquisition period; the count equals duration * frequency * frames per acquisition when the duration contains a whole number of periods. The two spectral bands are already part of the full detector frame and are not multiplied again. Data volume is uncompressed decimal MB (1 MB = 1,000,000 bytes), without metadata or storage overhead. The calculated usable-row requirement does not reduce this full-frame estimate.
+
+Run `python plot_daily_budget.py` after the data-budget script to generate the daily imaging-duration and data-generation plots in `results/imaging/`. Together with `imaging_verification.png`, these are the three figures for the imaging study.
+
+Run `python image_overlap.py` to calculate the usable rows per spectral band needed for the configured overlap and acquisition frequency. This is a requirement, not a verified camera capability.
+
+The [time-step comparison](docs/time-step-comparison.md) compares the original 2-second track with interpolated 1-second positions.

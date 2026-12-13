@@ -1,3 +1,7 @@
-﻿numpy
+numpy
 scipy
 matplotlib
+pandas
+pyproj
+shapely
+geopandas

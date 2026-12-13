@@ -1,4 +1,4 @@
-﻿"""Calculate and plot a simple two-band fire sensitivity study."""
+"""Calculate and plot a simple two-band fire sensitivity study."""
 
 import csv
 from pathlib import Path
@@ -6,24 +6,28 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+import config
+from footprint import calculate_footprint
 from radiance import brightness_temperature, mixed_spectral_radiance
 
-ALTITUDE = 450_000  # m
-PIXEL_PITCH = 14e-6  # m
-FOCAL_LENGTH = 75e-3  # m
-PIXEL_AREA = (ALTITUDE * PIXEL_PITCH / FOCAL_LENGTH) ** 2
-FIRE_TEMPERATURES = (500, 600, 800, 1000, 1200)
-BACKGROUNDS = (270, 290, 310)
-THRESHOLDS = (2, 5, 10, 20)
-AREAS = np.logspace(-3, 4, 701)
-OUTPUT = Path(__file__).parent / "sensitivity_results"
+# Approximate nadir footprint using the camera geometry.
+GSD, SWATH_WIDTH, FOOTPRINT_LENGTH, FOOTPRINT_AREA, FOOTPRINT_CORNERS = calculate_footprint(
+    config.ORBIT_ALTITUDE, config.PIXEL_PITCH, config.FOCAL_LENGTH,
+    config.HORIZONTAL_RESOLUTION, config.VERTICAL_RESOLUTION,
+)
+PIXEL_AREA = GSD ** 2
+FIRE_TEMPERATURES = config.FIRE_TEMPERATURES
+BACKGROUNDS = config.BACKGROUNDS
+THRESHOLDS = config.THRESHOLDS
+AREAS = np.geomspace(config.MIN_FIRE_AREA, config.MAX_FIRE_AREA, config.AREA_SAMPLES)
+OUTPUT = Path(__file__).parent / "results" / "sensitivity"
 
 
 def temperatures(area, fire_temperature, background):
     # A fire cannot cover more than the whole pixel.
     covered_area = min(area, PIXEL_AREA)
     results = []
-    for wavelength in (3.9e-6, 11e-6):
+    for wavelength in config.WAVELENGTHS:
         radiance = mixed_spectral_radiance(
             wavelength, fire_temperature, background, covered_area, PIXEL_AREA
         )
@@ -159,6 +163,8 @@ def main():
     save_data(data)
     plot_temperatures(data)
     plot_minimum_areas(data)
+    print(f"GSD: {GSD:.1f} m; swath: {SWATH_WIDTH / 1000:.2f} km; "
+          f"footprint length: {FOOTPRINT_LENGTH / 1000:.2f} km")
     print(f"Pixel area: {PIXEL_AREA:.1f} m^2; results: {OUTPUT}")
 
 
