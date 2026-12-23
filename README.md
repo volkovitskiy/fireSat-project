@@ -1,8 +1,58 @@
 # fireSat-project
 
-This project uses a simple blackbody model to study how fire area and temperature affect satellite measurements. Edit the mission and study values in [config.py](config.py). The baseline and assumptions are described in [input parameters](docs/input-parameters.md).
+This project is a preliminary study of a Finland-focused wildfire observation satellite. It combines a radiometric model of fire and background temperatures, an estimate of imaging opportunities and data generation, and a simulation of downlink through Sodankylä. Mission and camera settings are in [config.py](config.py); the baseline is described in [input parameters](docs/input-parameters.md).
 
-Install the dependencies with `python -m pip install -r requirements.txt`, then run `python sensitivity.py` to generate graphs and CSV files in `results/sensitivity/`. In VS Code, select the same Python environment with **Python: Select Interpreter**. It checks 701 fire areas from 0.001 to 10,000 m² and uses an estimated pixel area of 7,056 m² (84 m × 84 m at nadir).
+## Results at a glance
+
+For the supplied 30-day orbit and baseline settings:
+
+- The imaging study finds 76 opportunities and 4,974 seconds of imaging using the 2-second ground track. See the [time-step comparison](docs/time-step-comparison.md) and [daily data budget](results/imaging/daily_data_budget.csv).
+- The imaging budget generates about 3,912 MB of uncompressed data. The downlink simulation transmits 74.5%, 98.7%, and 99.6% of that data at 0.5, 1, and 2 Mbps, respectively. See the [downlink summary](results/downlink/summary.csv) and [storage plot](results/downlink/storage_over_time.png).
+- The radiometric model compares example fire areas and temperatures against illustrative brightness-temperature thresholds. See the [radiometric summary](docs/radiometric-summary.md) and [results](results/sensitivity/).
+
+These are model estimates for the stated inputs, not verified operational or detection performance.
+
+## Setup and running the studies
+
+The existing tests passed with Python 3.13.9. From the project folder, create and activate a virtual environment and install the dependencies:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install pytest
+```
+
+In VS Code, select the same environment with **Python: Select Interpreter**. Dependency versions are not pinned, so results with other environments may vary.
+
+Run the studies from the project folder:
+
+```text
+python sensitivity.py
+python imaging_opportunities.py
+python data_budget.py
+python plot_imaging_verification.py
+python plot_daily_budget.py
+python downlink_simulation.py
+```
+
+The imaging scripts use the supplied `data/selected_orbit_ground_track.csv`. Run them in the order shown: the data budget needs the imaging opportunities, and the downlink simulation needs the imaging data budget. Outputs are saved under `results/`. Run `python footprint.py` and `python image_overlap.py` separately for the footprint and detector-row calculations.
+
+Run the tests with:
+
+```text
+python -m pytest -q
+```
+
+## Input data and limitations
+
+The supplied ground track and station contact files are results from the companion [orbit propagation project](https://github.com/volkovitskiy/orbit-propagation). They represent the selected 450 km orbit over 30 days; changing orbit settings in this repository does not regenerate them. The [Finland boundary data](data/finland_boundary/README.md) includes its source and coordinate system.
+
+This is a preliminary study. The radiometric model uses idealized blackbodies and does not model atmospheric losses or detector noise. Imaging opportunities are geometric intersections with a simplified Finland boundary, without clouds or a verified operating schedule. The downlink simulation uses simplified contact, preparation, and data-arrival assumptions. The sections below describe these limits in more detail.
+
+## Radiometric sensitivity
+
+Run `python sensitivity.py` to generate graphs and CSV files in `results/sensitivity/`. It checks 701 fire areas from 0.001 to 10,000 m² and uses an estimated pixel area of 7,056 m² (84 m × 84 m at nadir).
 
 Run `python footprint.py` to calculate one observation footprint and its corners relative to the subsatellite point. It models a flat rectangle aligned with the direction of travel; it does not calculate geographic coordinates or account for Earth curvature.
 
@@ -11,19 +61,6 @@ Run `python footprint.py` to calculate one observation footprint and its corners
 Graph 5 shows the first sampled fire area with a brightness-temperature difference greater than each threshold. These thresholds are examples, not proven detection limits. Larger fires do not always pass: when a fire fills the pixel, the two temperatures become equal in this model.
 
 See the [radiometric summary](docs/radiometric-summary.md) for example results and model limitations.
-
-## Run the imaging study
-
-First install the dependencies and keep `data/selected_orbit_ground_track.csv` in the `data/` folder. Edit `config.py` to change the camera settings. Then run these commands from the project folder:
-
-```text
-python imaging_opportunities.py
-python data_budget.py
-python plot_imaging_verification.py
-python plot_daily_budget.py
-```
-
-The first command finds when Finland is in the camera footprint. The second calculates the imaging data budget. The last two create the verification map and daily plots. Run `python image_overlap.py` separately to calculate the required detector rows.
 
 ## Imaging opportunities
 
